@@ -1,0 +1,10 @@
+{
+  "name": "students-dateschedule",
+  "version": "1.0.0",
+  "description": "학과 휴학·자퇴 상담(지도교수·학과장) 일정 신청·확정·진행 관리",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": { "node": ">=18" }
+}

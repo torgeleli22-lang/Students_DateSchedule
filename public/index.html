@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>휴학·자퇴 상담 일정</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#/apply">
+        <span class="brand-mark">学</span>
+        <span><strong id="brandDept">학과</strong> <span class="brand-sub">휴학·자퇴 상담 일정</span></span>
+      </a>
+      <nav class="nav" id="nav">
+        <a href="#/apply" data-route="apply">상담 신청</a>
+        <a href="#/lookup" data-route="lookup">내 신청 조회</a>
+        <a href="#/guide" data-route="guide">절차 안내</a>
+        <a href="#/admin" data-route="admin" class="nav-admin">학과 관리</a>
+      </nav>
+    </div>
+  </header>
+  <div id="modeBanner" class="mode-banner" hidden></div>
+  <main id="app" class="container"><p class="muted">불러오는 중…</p></main>
+  <div id="modalRoot"></div>
+  <div id="toast" class="toast" hidden></div>
+  <script src="core.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
