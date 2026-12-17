@@ -834,7 +834,6 @@
             <label class="field"><span>학과장 이름</span><input name="headName" value="${esc(S.headName)}"></label>
             <label class="field"><span>학과사무실 연락처</span><input name="deptPhone" value="${esc(S.deptPhone)}"></label>
           </div>
-          <label class="field" style="margin-bottom:12px"><span>지도교수 목록 (쉼표 또는 줄바꿈으로 구분)</span><textarea name="advisors">${esc(S.advisors.join('\n'))}</textarea></label>
           <div class="grid g3" style="margin-bottom:12px">
             <label class="field"><span>학과통합 서약서</span><select name="pledgeRequired"><option value="1" ${S.pledgeRequired ? 'selected' : ''}>새 신청은 서약서 대상</option><option value="0" ${!S.pledgeRequired ? 'selected' : ''}>서약서 없음</option></select></label>
             <label class="field"><span>확정 대기 알림 (신청 후 며칠)</span><input type="number" min="0" name="pendingAlertDays" value="${S.pendingAlertDays}"></label>
@@ -844,6 +843,14 @@
           ${Api.mode === 'local' ? '<label class="field" style="margin-bottom:12px;max-width:300px"><span>관리자 비밀번호 (로컬 모드)</span><input type="password" name="localPassword" placeholder="바꿀 때만 입력"></label>' : '<p class="muted small">서버 모드 관리자 비밀번호는 서버 실행 시 ADMIN_PASSWORD 환경변수로 정합니다.</p>'}
           <button class="btn primary" type="submit">저장</button>
         </form></div>
+      <div class="card"><div class="card-head"><h2>지도교수</h2><span class="muted small">이름을 고치면 그 교수의 상담 시간과 학생 신청 내역도 함께 바뀝니다.</span></div>
+        <div class="table-wrap"><table style="max-width:640px"><thead><tr><th>이름</th><th>앞으로의 상담 시간</th><th>진행 중 신청</th><th></th></tr></thead><tbody>
+        ${S.advisors.map((n) => '<tr><td><input class="advName" data-from="' + esc(n) + '" value="' + esc(n) + '" style="max-width:220px"></td>' +
+          '<td>' + ADB.slots.filter((x) => x.kind === 'advisor' && x.counselor === n && x.date >= C.today()).length + '개</td>' +
+          '<td>' + ADB.applications.filter((a) => C.isActive(a) && a.advisor === n).length + '건</td>' +
+          '<td class="nowrap"><button class="btn sm primary" type="button" data-advsave="' + esc(n) + '">이름 저장</button> <button class="btn sm danger" type="button" data-advdel="' + esc(n) + '">삭제</button></td></tr>').join('')}
+        </tbody></table></div>
+        <form id="advAdd" class="toolbar" style="margin-top:10px"><input name="name" placeholder="새 지도교수 이름" style="min-width:200px"><button class="btn sm" type="submit">추가</button></form></div>
       <div class="card"><div class="card-head"><h2>학기별 접수기간</h2><span class="muted small">학교 공지(휴학 안내)의 날짜를 입력하면 마감 임박·경과 알림이 동작합니다.</span></div>
         ${ADB.terms.map(termCard).join('')}
         <form id="newTerm" class="toolbar"><b>학기 추가</b><input type="number" name="year" value="${new Date().getFullYear() + 1}" style="width:100px"> 학년도
@@ -859,7 +866,7 @@
     qs('#setForm', el).addEventListener('submit', async (e) => {
       e.preventDefault();
       const f = e.target;
-      const s = { deptName: f.deptName.value, headName: f.headName.value, deptPhone: f.deptPhone.value, advisors: f.advisors.value, pledgeRequired: f.pledgeRequired.value === '1', pledgeNote: f.pledgeNote.value, pendingAlertDays: f.pendingAlertDays.value, deadlineAlertDays: f.deadlineAlertDays.value };
+      const s = { deptName: f.deptName.value, headName: f.headName.value, deptPhone: f.deptPhone.value, pledgeRequired: f.pledgeRequired.value === '1', pledgeNote: f.pledgeNote.value, pendingAlertDays: f.pendingAlertDays.value, deadlineAlertDays: f.deadlineAlertDays.value };
       if (f.localPassword && f.localPassword.value) s.localPassword = f.localPassword.value;
       if (await act('updateSettings', { settings: s }, '저장했습니다.')) viewAdmin('settings');
     });
@@ -871,9 +878,26 @@
       if (await act('saveTerm', { term: { year: t.year, semester: t.semester, open: f.open.checked, periods } }, C.termLabel(t.key) + ' 저장했습니다.')) adminSettings(el);
     }));
     el.onclick = async (e) => {
+      const sv = e.target.closest('[data-advsave]');
+      if (sv) {
+        const from = sv.dataset.advsave;
+        const inp = qsa('.advName', el).find((x) => x.dataset.from === from);
+        const r = await act('renameAdvisor', { from, to: inp.value });
+        if (r) { toast(r.changed === 0 && inp.value.trim() === from ? '바뀐 내용이 없습니다.' : '지도교수 이름을 바꿨습니다.'); adminSettings(el); }
+        return;
+      }
+      const dv = e.target.closest('[data-advdel]');
+      if (dv) {
+        if (confirm(dv.dataset.advdel + ' 교수를 목록에서 삭제할까요?') && await act('removeAdvisor', { name: dv.dataset.advdel }, '삭제했습니다.')) adminSettings(el);
+        return;
+      }
       const d = e.target.closest('[data-delterm]');
       if (d && confirm(C.termLabel(d.dataset.delterm) + '을(를) 삭제할까요?') && await act('deleteTerm', { key: d.dataset.delterm }, '삭제했습니다.')) adminSettings(el);
     };
+    qs('#advAdd', el).addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (await act('addAdvisor', { name: e.target.name.value }, '지도교수를 추가했습니다.')) adminSettings(el);
+    });
     qs('#newTerm', el).addEventListener('submit', async (e) => {
       e.preventDefault();
       if (await act('saveTerm', { term: { year: e.target.year.value, semester: e.target.semester.value, open: false, periods: {} } }, '학기를 추가했습니다.')) adminSettings(el);

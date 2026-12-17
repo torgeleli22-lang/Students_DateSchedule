@@ -489,6 +489,38 @@
       if ('pendingAlertDays' in s) cur.pendingAlertDays = Math.max(0, Number(s.pendingAlertDays) || 0);
       if ('deadlineAlertDays' in s) cur.deadlineAlertDays = Math.max(0, Number(s.deadlineAlertDays) || 0);
     },
+    addAdvisor(db, { name }) {
+      const n = str(name, 30);
+      if (!n) fail('지도교수 이름을 입력하세요.');
+      if (db.settings.advisors.includes(n)) fail('이미 있는 이름입니다.');
+      db.settings.advisors.push(n);
+    },
+    // 이름을 바꾸면 그 교수의 상담 시간과 학생 신청 내역도 함께 새 이름으로 바뀝니다.
+    renameAdvisor(db, { from, to }) {
+      const f = str(from, 30), t = str(to, 30);
+      const list = db.settings.advisors;
+      const i = list.indexOf(f);
+      if (i < 0) fail('지도교수를 찾을 수 없습니다.');
+      if (!t) fail('새 이름을 입력하세요.');
+      if (t === f) return { changed: 0 };
+      if (list.includes(t)) fail('이미 있는 이름입니다. 다른 이름을 입력하세요.');
+      list[i] = t;
+      let changed = 0;
+      db.slots.forEach((s) => { if (s.kind === 'advisor' && s.counselor === f) { s.counselor = t; changed++; } });
+      db.applications.forEach((a) => { if (a.advisor === f) { a.advisor = t; touch(a, '지도교수 이름 변경: ' + f + ' → ' + t); } });
+      return { changed };
+    },
+    removeAdvisor(db, { name }) {
+      const n = str(name, 30);
+      const list = db.settings.advisors;
+      if (!list.includes(n)) fail('지도교수를 찾을 수 없습니다.');
+      if (list.length <= 1) fail('지도교수는 최소 한 명 있어야 합니다.');
+      const active = db.applications.filter((a) => isActive(a) && a.advisor === n).length;
+      if (active) fail('‘' + n + '’에게 진행 중인 신청이 ' + active + '건 있습니다. 먼저 다른 교수로 옮기거나 처리하세요.');
+      const future = db.slots.filter((s) => s.kind === 'advisor' && s.counselor === n && s.date >= today()).length;
+      if (future) fail('‘' + n + '’의 앞으로의 상담 시간이 ' + future + '개 있습니다. [상담 시간]에서 먼저 삭제하세요.');
+      db.settings.advisors = list.filter((x) => x !== n);
+    },
     saveTerm(db, { term }) {
       const y = Number(term.year), s = Number(term.semester);
       if (!(y >= 2000 && y <= 2100) || ![1, 2].includes(s)) fail('학년도/학기를 확인하세요.');
